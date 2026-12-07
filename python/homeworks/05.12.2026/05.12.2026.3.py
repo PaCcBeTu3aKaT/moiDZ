@@ -1,14 +1,12 @@
-def kvadrat (storona, simvol, zapolnenie):
-    for stroka in range (storona):
-        for stolbec in range (storona):
-            if zapolnenie or stroka == 0 or stroka == storona - 1 or stolbec == 0 or stolbec == storona - 1:
-                print (simvol, end="")
-            else:
-                print (" ", end="")
-        print ()
+def liniya (dlina, napravlenie, simvol):
+    if napravlenie == "г":
+        print (simvol * dlina)
+    elif napravlenie == "в":
+        for i in range (dlina):
+            print (simvol)
 
 
-storona = int (input ("Введите длину стороны: "))
+dlina = int (input ("Введите длину линии: "))
+napravlenie = input ("Направление (г — горизонтальное, в — вертикальное): ")
 simvol = input ("Введите символ: ")
-zapolnenie = input ("Заполненный квадрат? (да/нет): ") == "да"
-kvadrat (storona, simvol, zapolnenie)
+liniya (dlina, napravlenie, simvol)
