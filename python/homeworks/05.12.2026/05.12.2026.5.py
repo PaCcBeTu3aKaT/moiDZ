@@ -1,15 +1,15 @@
-def summa (nachalo, konec):
+def proizvedenie (nachalo, konec):
     if nachalo > konec:
         nachalo, konec = konec, nachalo
 
-    rezultat = 0
+    rezultat = 1
 
     for chislo in range (nachalo, konec + 1):
-        rezultat += chislo
+        rezultat *= chislo
 
     return rezultat
 
 
 nachalo = int (input ("Введите начало диапазона: "))
 konec = int (input ("Введите конец диапазона: "))
-print (summa (nachalo, konec))
+print (proizvedenie (nachalo, konec))

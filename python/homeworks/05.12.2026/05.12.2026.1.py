@@ -1,7 +1,5 @@
 def citata ():
-    print ("""“Don't let the noise of others' opinions
-drown out your own inner voice.”""")
-    print ("Steve Jobs".rjust (40))
-
-
+    print ('''"Don't compare yourself with anyone in this world…
+if you do so, you are insulting yourself."''', "\n                                             Bill Gates")
+# Ох уж эти дз по пайтону...
 citata ()
