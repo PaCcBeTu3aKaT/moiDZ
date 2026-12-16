@@ -3,13 +3,11 @@ name: Java обновляет README
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - README.md
-      - INCIDENTS.md
-      - assets/diagnostics.svg
-      - assets/java-share.svg
-      - tools/state/**
   workflow_dispatch:
+
+concurrency:
+  group: moidz-readme
+  cancel-in-progress: false
 
 permissions:
   contents: write

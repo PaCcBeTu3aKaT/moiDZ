@@ -5,6 +5,8 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '23 */6 * * *'
 permissions:
   contents: read
   pages: write
@@ -14,26 +16,20 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
           persist-credentials: false
-      - name: Checkout Linotype 0.4.1 Alpha
+      - name: Checkout Linotype 0.5.0 Alpha
         uses: actions/checkout@v4
         with:
           repository: PaCcBeTu3aKaT/Linotype
-          ref: d34466d1bbf559846669d53ba2b602b93f2395f1
+          ref: aeb91dd3dc77baa0740db094a7717f7d847e9991
           path: .linotype-engine
-          persist-credentials: false
-      - name: Checkout Astronika design system
-        uses: actions/checkout@v4
-        with:
-          repository: PaCcBeTu3aKaT/Astronika
-          ref: 2a15dee48a0f89f75a9e9ba99adf058cbd45b01b
-          path: .astronika-theme
           persist-credentials: false
       - uses: actions/setup-java@v5
         with:
@@ -42,7 +38,6 @@ jobs:
       - name: Generate via Linotype
         env:
           LINOTYPE_DIR: .linotype-engine
-          ASTRONIKA_DIR: .astronika-theme
         run: bash site/build.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/moidZ-site"
       - name: Check generated archive
         run: |
@@ -53,6 +48,12 @@ jobs:
           test -f "$RUNNER_TEMP/moidZ-site/assets/fonts/PTSans-Regular.ttf"
       - name: Validate links and public file layout
         run: python3 site/checks/check-output.py "$RUNNER_TEMP/moidZ-site"
+      - name: Install browser test dependencies
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Verify mobile and desktop pages
+        run: python3 site/checks/browser-check.py "$RUNNER_TEMP/moidZ-site"
       - name: Retain a downloadable copy
         uses: actions/upload-artifact@v4
         with:

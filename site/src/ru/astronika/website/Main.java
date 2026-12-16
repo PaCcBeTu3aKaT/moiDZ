@@ -29,7 +29,7 @@ public final class Main {
     final Set<String> assets=new HashSet<>();
     Main(Path root,Path source,Path themeAssets) {
         this.root=root;this.source=source;this.themeAssets=themeAssets;
-        var css=BlueprintTheme.stylesheet();
+        var css=FormTheme.stylesheet();
         css.rule(".file-actions","display","flex","gap","18px","flex-wrap","wrap","margin","16px 0");
         css.rule(".file-actions a,.archive-link","color","var(--accent)","text-decoration","underline");
         css.rule(".work-list","list-style","none","padding","0","margin","12px 0");
@@ -49,7 +49,8 @@ public final class Main {
         css.rule("[hidden]","display","none!important");
         css.rule(".keyword","color","var(--accent)","font-weight","bold");
         css.rule(".comment","color","var(--muted)","font-style","italic");
-        site=new Website(css,source.resolve("src/ru/astronika/website/MoiTheme.java"),"logo.svg","paper","initialize","moiDZ — архив учебных работ");
+        ArchiveFeatures.styles(css);
+        site=new Website(css,source.resolve("src/ru/astronika/website/MoiTheme.java"),"logo.svg","paper","initialize","Формуляр — личный учебный архив");
     }
     static String ext(String s){int i=s.lastIndexOf('.');return i<0?"":s.substring(i+1).toLowerCase(Locale.ROOT);}
     static String hash(String s){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8))).substring(0,20);}catch(Exception e){throw new AssertionError(e);}}
@@ -67,7 +68,7 @@ public final class Main {
         try(var stream=Files.walk(dir)){
             for(Path p:stream.filter(Main::regular).sorted().toList()){
                 Path relative=dir.relativize(p);String name=p.getFileName().toString(),e=ext(name);
-                if(!safe(relative)||!TYPES.contains(e)||name.equalsIgnoreCase("placehomeworkhere.txt")||!p.toRealPath().startsWith(root))continue;
+                if(!safe(relative)||!ArchiveFeatures.visible(name,e)||!p.toRealPath().startsWith(root))continue;
                 String label=relative.getNameCount()>1?relative.getName(0).toString():"Без даты";
                 String r=route+"/"+hash(label),rp=rel(root,p),id=hash(rp);
                 var w=new Work(p,rp,name,e,r+"/"+id,"files/"+id+"."+e,Files.size(p));
@@ -83,8 +84,8 @@ public final class Main {
             for(Path d:dirs.filter(p->Files.isDirectory(p,LinkOption.NOFOLLOW_LINKS)).sorted().toList()){
                 String key=d.getFileName().toString();if(!safe(Path.of(key)))continue;
                 String r="subjects/"+switch(key){case "python"->"python";case "индивидуальныйПроект"->"individual";case "работакласснаятут"->"classwork";default->hash(key);};
-                var hw=scan(d.resolve("homeworks"),r+"/homeworks");
-                var cw=scan(key.equals("работакласснаятут")?d:d.resolve("classworks"),r+"/classworks");
+                var hw=scan(ArchiveFeatures.category(d,"homeworks","homework","домашние","дз"),r+"/homeworks");
+                var cw=scan(key.equals("работакласснаятут")?d:ArchiveFeatures.category(d,"classworks","classwork","классные","классные работы"),r+"/classworks");
                 if(hw.isEmpty()&&cw.isEmpty())continue;
                 subjects.add(new Subject(NAMES.getOrDefault(key,key),r,hw,cw));routes.put(key,r);
                 if(!hw.isEmpty())routes.put(key+"/homeworks",r+"/homeworks");
@@ -98,23 +99,30 @@ public final class Main {
         String base=b(route);var nav=new ArrayList<Element>();int order=0;
         for(String[] item:new String[][]{{"","Главная"},{"subjects","Предметы"},{"readme","README"},{"diagnostics","Диагностика"},{"search","Поиск"}}){
             Element a=link(item[1],pageUrl(base+item[0])).attr("data-route-order",Integer.toString(order++));
-            nav.add(item[0].equals(active)?a.attr("aria-current","page"):a);
+            nav.add(item[0].equals(active)?linkGroup(pageUrl(base+item[0]),span(item[1]),span("").cssClass("nav-indicator").attr("aria-hidden","true")).attr("aria-current","page").attr("data-route-order",Integer.toString(order-1)):a);
         }
         var content=new ArrayList<>(Arrays.asList(body));
-        content.add(group(group(small("УЧЕБНЫЙ АРХИВ"),emphasis("moiDZ")),group(small("МДЗ. WEB. 001"),span(title),small("РЕД. 01 / 2026"))).cssClass("stamp"));
-        site.addPage(route,new Page(title+" — moiDZ","ru",group(
+        content.add(group(group(small("УЧЕБНЫЙ АРХИВ"),emphasis("Формуляр")),group(small("ФМ. 00.00.001"),span(title),small("РЕД. 02 / 2026"))).cssClass("stamp"));
+        site.addPage(route,new Page(title+" — Формуляр","ru",group(
             link("К содержанию","#main").cssClass("skip"),
-            banner(linkGroup(pageUrl(base),image(base+"assets/logo.svg","").cssClass("brand-logo"),inlineGroup(emphasis("moiDZ"),small("АРХИВ УЧЕБНЫХ РАБОТ"))).cssClass("brand"),group(theme("Бумага","paper","paper"),theme("Графит","dark","graphite"),theme("Синька","blue","blueprint")).cssClass("themes").attr("role","group").attr("aria-label","Тема оформления")),
+            banner(linkGroup(pageUrl(base),image(base+"assets/logo.svg","").cssClass("brand-logo"),inlineGroup(emphasis("moiDZ"),small("ЛИЧНЫЙ УЧЕБНЫЙ АРХИВ"))).cssClass("brand"),group(theme("Бумага","paper","paper"),theme("Графит","dark","graphite"),theme("Синька","blue","blueprint"),span("").cssClass("theme-indicator").attr("aria-hidden","true")).cssClass("themes").attr("role","group").attr("aria-label","Тема оформления")),
             navigation(nav.toArray(Element[]::new)).attr("aria-label","Навигация"),
             Element.main(content.toArray(Element[]::new)).id("main").cssClass("sheet"),
-            pageFooter(small("MOIDZ / ЛИНОТИП 0.4.1"),link("GitHub ↗",GH))).cssClass("wrap")));
+            pageFooter(small("ФОРМУЛЯР / 2026"),group(link("История",pageUrl(base+"history")),link("Настройки",pageUrl(base+"settings")),link("GitHub ↗",GH)).cssClass("footer-links"))).cssClass("wrap")));
     }
     static Element row(String n,String title,String description,String info,String href){
         return article(small(n),group(subsectionTitle(link(title,href)),paragraph(description),small(info).cssClass("status")),link("Открыть ↗",href).cssClass("more")).cssClass("product");
     }
     Element subjectRows(String base){var list=new ArrayList<Element>();int i=0;for(var s:subjects)list.add(row(String.format("%02d",++i),s.name,"Домашние: "+count(s.hw)+" · Классные: "+count(s.cw),"УЧЕБНЫЙ РАЗДЕЛ",pageUrl(base+s.route)));return group(list.toArray(Element[]::new));}
     void home(){
-        page("","Главная","",group(group(small("МДЗ / 2026"),heading("Домашние задания."),paragraph("Учебный архив. Исходные материалы, домашние и классные работы в одном месте."),link("Перейти к предметам ↗",pageUrl("subjects")).cssClass("under")),illustration(image("assets/diagram.svg","Инженерный чертёж").attr("data-theme-diagram","true"),illustrationCaption("РИС. 01 / УЧЕБНЫЙ АРХИВ"))).cssClass("intro"),group(subheading("Каталог дисциплин"),small("РАЗДЕЛ 01")).cssClass("section-heading"),subjectRows(""),group(link("README ↗",pageUrl("readme")),link("Диагностика ↗",pageUrl("diagnostics"))).cssClass("body-links"));
+        int total=subjects.stream().mapToInt(s->count(s.hw)+count(s.cw)).sum();
+        var layers=group(image("assets/form-grid.svg","").cssClass("drawing-layer layer-0"),image("assets/form-outline.svg","").cssClass("drawing-layer layer-1"),image("assets/form-detail.svg","").cssClass("drawing-layer layer-2"),image("assets/form-label.svg","").cssClass("drawing-layer layer-3")).cssClass("drawing-stack").attr("aria-hidden","true");
+        page("","Главная","",group(group(small("ФМ / ЛИЧНЫЙ АРХИВ"),heading("Формуляр."),paragraph("Домашние и классные работы, исходный код и учебная документация."),link("Перейти к предметам ↗",pageUrl("subjects")).cssClass("under")),illustration(layers,illustrationCaption("РИС. 01 / УЧЕБНЫЙ ФОРМУЛЯР"))).cssClass("intro"),
+        group(subheading("Состояние архива"),small("РАЗДЕЛ 01")).cssClass("section-heading"),
+        group(group(small("ДИСЦИПЛИНЫ"),subheading(Integer.toString(subjects.size()))),group(small("УЧЕБНЫЕ ФАЙЛЫ"),subheading(Integer.toString(total))),group(small("ОБНОВЛЕНО"),paragraph(ArchiveFeatures.revisionDate(root)))).cssClass("archive-stats"),
+        group(subheading("Каталог дисциплин"),small("РАЗДЕЛ 02")).cssClass("section-heading"),subjectRows(""),
+        group(subheading("Последние добавленные"),small("РАЗДЕЛ 03")).cssClass("section-heading"),ArchiveFeatures.recent(root,subjects),
+        group(link("README ↗",pageUrl("readme")),link("Диагностика ↗",pageUrl("diagnostics")),link("История ↗",pageUrl("history"))).cssClass("body-links"));
         page("subjects","Предметы","subjects",small("КАТАЛОГ"),heading("Дисциплины"),subjectRows("../"));
     }
     void subject(Subject s)throws IOException{
@@ -124,7 +132,9 @@ public final class Main {
             String name=pair.getKey().equals("homeworks")?"Домашние работы":"Классные работы",r=s.route+"/"+pair.getKey();
             content.add(row("—",name,pair.getValue().size()+" комплектов",count(pair.getValue())+" файлов",pageUrl(b(s.route)+r)));
             var list=new ArrayList<Element>();list.add(small(s.name));list.add(heading(name));
-            for(var batch:pair.getValue()){list.add(row("—",batch.name,batch.works.size()+" файлов","КОМПЛЕКТ",pageUrl(b(r)+batch.route)));batch(s,batch);}
+            var batchRows=new ArrayList<Element>();
+            for(var batch:pair.getValue()){batchRows.add(row("—",batch.name,batch.works.size()+" файлов","КОМПЛЕКТ",pageUrl(b(r)+batch.route)).attr("data-sort-name",batch.name).attr("data-sort-date",date(batch.name).toString()));batch(s,batch);}
+            list.add(group(batchRows.toArray(Element[]::new)).cssClass("sortable-batches"));
             page(r,name,"subjects",list.toArray(Element[]::new));
         }
         page(s.route,s.name,"subjects",content.toArray(Element[]::new));
@@ -134,26 +144,36 @@ public final class Main {
         var items=new ArrayList<Element>();var zipBuffer=new ByteArrayOutputStream();boolean complete=true;
         try(var zip=new ZipOutputStream(zipBuffer)){
             for(var w:batch.works){
-                items.add(listItem(link(w.name,pageUrl(base+w.route)),span(" · "+w.size+" Б").cssClass("status")));
+                items.add(listItem(link(w.name,pageUrl(base+w.route)),span(" · "+w.size+" Б").cssClass("status")).attr("data-sort-name",w.name));
                 if(w.size<=32L*1024*1024&&zipBuffer.size()<64L*1024*1024){zip.putNextEntry(new ZipEntry(w.relative));Files.copy(w.path,zip);zip.closeEntry();}else complete=false;
                 work(s,batch,w);
             }
         }
         var body=new ArrayList<Element>();body.add(small(s.name));body.add(heading(batch.name));
         if(complete){String asset="bundles/"+hash(batch.route)+".zip";site.asset(asset,zipBuffer.toByteArray());body.add(link("Скачать комплект ZIP",base+"assets/"+asset).attr("data-download","moiDZ-"+hash(batch.route)+".zip").cssClass("archive-link"));}
-        body.add(list(items.toArray(Element[]::new)).cssClass("work-list"));
+        body.add(list(items.toArray(Element[]::new)).cssClass("work-list sortable-files"));
         page(batch.route,batch.name,"subjects",body.toArray(Element[]::new));
     }
     static String readText(Path path,long limit)throws IOException{return Files.size(path)<=limit?Files.readString(path):null;}
     void work(Subject s,Batch batch,Work w)throws IOException{
         String base=b(w.route),gh=GH+"/blob/main/"+encode(w.relative),download=GH+"/raw/refs/heads/main/"+encode(w.relative);
-        boolean local=w.size<=32L*1024*1024;if(local){site.asset(w.asset,Files.readAllBytes(w.path));download=base+"assets/"+w.asset;}
+        boolean local=TYPES.contains(w.ext)&&w.size<=32L*1024*1024;if(local){site.asset(w.asset,Files.readAllBytes(w.path));download=base+"assets/"+w.asset;}
         var body=new ArrayList<Element>();body.add(link(s.name+" / "+batch.name,pageUrl(base+batch.route)));body.add(heading(w.name));body.add(small(w.ext.toUpperCase(Locale.ROOT)+" / "+w.size+" Б"));
         body.add(group(link("Скачать оригинал",download).attr("data-download",w.name),link("Открыть на GitHub ↗",gh)).cssClass("file-actions"));
         if(local&&IMG.contains(w.ext))body.add(image(download,w.name).cssClass("preview-image"));
         else if(local&&w.ext.equals("pdf"))body.add(group(link("Открыть PDF",download)).attr("data-pdf",download).cssClass("pdf-placeholder"));
-        else if(TEXT.contains(w.ext)){String value=null;try{value=readText(w.path,512*1024);}catch(IOException ignored){}if(value!=null)body.add(code(value,w.ext.equals("py")));else body.add(paragraph("Предпросмотр недоступен. Скачайте оригинал."));}
+        else if(w.ext.equals("svg"))body.add(image("https://raw.githubusercontent.com/PaCcBeTu3aKaT/moiDZ/main/"+encode(w.relative),w.name).cssClass("preview-image"));
+        else if(TEXT.contains(w.ext)){String value=null;try{value=readText(w.path,512*1024);}catch(IOException ignored){}if(value!=null){
+            if(w.ext.equals("md"))body.add(markdown(w.route,value));
+            else {
+                if(w.ext.equals("json")&&local&&value.contains("\"excalidraw\""))body.add(group(paragraph("Схема Excalidraw — упрощённый просмотр"),group().attr("data-excalidraw",download).cssClass("diagram-preview")));
+                if(w.ext.equals("drawio")&&local)body.add(group(paragraph("Схема Draw.io — просмотр незапакованных диаграмм"),group().attr("data-drawio",download).cssClass("diagram-preview")));
+                body.add(button("Копировать код").cssClass("action copy-code").attr("data-copy","code"));
+                body.add(code(value,w.ext.equals("py")));
+            }
+        }else body.add(paragraph("Предпросмотр недоступен. Скачайте оригинал."));}
         else if(w.ext.equals("docx")){try{body.add(docx(w.path));}catch(Exception e){body.add(paragraph("Не удалось извлечь текст. Скачайте DOCX."));}}
+        else if(Set.of("xlsx","pptx","zip").contains(w.ext)){try{body.add(ArchiveFeatures.preview(w.path,w.ext));}catch(Exception e){body.add(paragraph("Предпросмотр недоступен. Скачайте оригинал."));}}
         else body.add(paragraph("Для этого формата доступно скачивание оригинала."));
         page(w.route,w.name,"subjects",body.toArray(Element[]::new));
     }
@@ -228,12 +248,14 @@ public final class Main {
         for(var s:subjects)for(var batches:List.of(s.hw,s.cw))for(var batch:batches)for(var w:batch.works){
             String key=s.name+" "+batch.name+" "+w.relative;
             if(TEXT.contains(w.ext)&&w.size<=16*1024)try{key+=" "+Files.readString(w.path);}catch(IOException ignored){}
-            entries.add(listItem(link(s.name+" / "+batch.name+" / "+w.name,pageUrl("../"+w.route))).attr("data-search",key));
+            entries.add(listItem(link(s.name+" / "+batch.name+" / "+w.name,pageUrl("../"+w.route))).attr("data-search",key).attr("data-sort-name",w.name).attr("data-sort-date",date(batch.name).toString()));
         }
-        page("search","Поиск","search",small("УКАЗАТЕЛЬ"),heading("Поиск работ"),group(label("Название, дата, предмет или фрагмент кода","catalog-query"),node(Tag.INPUT).id("catalog-query").attr("type","search"),small("Все учебные файлы").id("search-status").attr("aria-live","polite")).cssClass("search-control"),list(entries.toArray(Element[]::new)).cssClass("work-list"));
+        page("search","Поиск","search",small("УКАЗАТЕЛЬ"),heading("Поиск работ"),group(label("Название, дата, предмет или фрагмент кода","catalog-query"),node(Tag.INPUT).id("catalog-query").attr("type","search"),small("Все учебные файлы").id("search-status").attr("aria-live","polite")).cssClass("search-control"),list(entries.toArray(Element[]::new)).cssClass("work-list sortable-batches"));
     }
     void build(Path out)throws IOException{
         index();home();for(var s:subjects)subject(s);document("readme","README","README.md");document("diagnostics","Диагностика","INCIDENTS.md");search();
+        page("settings","Настройки","settings",small("ПАРАМЕТРЫ"),heading("Настройки"),ArchiveFeatures.settings());
+        page("history","История изменений","history",small("ЖУРНАЛ"),heading("История изменений"),ArchiveFeatures.history(root,subjects));
         try(var stream=Files.walk(themeAssets)){for(Path p:stream.filter(Main::regular).toList())site.asset(rel(themeAssets,p),Files.readAllBytes(p));}
         site.asset("archive.js",Files.readAllBytes(source.resolve("archive.js")));
         site.build(out);

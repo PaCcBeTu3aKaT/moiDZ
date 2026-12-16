@@ -4,6 +4,33 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const line of document.querySelectorAll(".source-line")) {
         for (const n of Array.from(line.childNodes)) if (n.nodeType === 3 && !n.textContent.trim()) n.remove();
     }
+    const root = document.documentElement;
+    const defaults = {sort:"new",density:"normal",wrap:"off"};
+    const allowed = {sort:["new","old","name"],density:["normal","compact"],wrap:["on","off"]};
+    function apply(key,value,persist) {
+        if (!allowed[key] || !allowed[key].includes(value)) return;
+        root.dataset[key] = value;
+        if(persist) try {localStorage.setItem("formulyar-"+key,value)} catch {}
+        for (const b of document.querySelectorAll("[data-local-pref]")) if(b.dataset.localPref===key) b.setAttribute("aria-pressed",String(b.dataset.value===value));
+        if(key==="sort") for(const list of document.querySelectorAll(".sortable-batches,.sortable-files")){
+            const items=Array.from(list.children);
+            items.sort((a,b)=>{
+                const name=(a.dataset.sortName||"").localeCompare(b.dataset.sortName||"","ru",{numeric:true});
+                if(value==="name"||list.classList.contains("sortable-files"))return name;
+                const ad=a.dataset.sortDate||"",bd=b.dataset.sortDate||"";
+                if(ad===bd)return name;
+                if(ad.startsWith("-"))return 1;if(bd.startsWith("-"))return -1;
+                return value==="old"?ad.localeCompare(bd):bd.localeCompare(ad);
+            });
+            list.append(...items);
+        }
+    }
+    for(const key of Object.keys(defaults)){let value=defaults[key];try{value=localStorage.getItem("formulyar-"+key)||value}catch{}apply(key,allowed[key].includes(value)?value:defaults[key],false)}
+    for(const b of document.querySelectorAll("[data-local-pref]"))b.addEventListener("click",()=>apply(b.dataset.localPref,b.dataset.value,true));
+    for(const b of document.querySelectorAll(".copy-code"))b.addEventListener("click",async()=>{
+        const code=Array.from(document.querySelectorAll(".source-line"),l=>Array.from(l.querySelectorAll(":scope > span"),s=>s.textContent).join("")).join("\n");
+        try {await navigator.clipboard.writeText(code);b.textContent="Скопировано";} catch {b.textContent="Не удалось скопировать — выделите код";}
+    });
     const input = document.getElementById("catalog-query");
     if (input) {
         const entries = Array.from(document.querySelectorAll("[data-search]"));
@@ -12,7 +39,9 @@ document.addEventListener("DOMContentLoaded", () => {
             const words = input.value.toLocaleLowerCase("ru").trim().split(/\s+/).filter(Boolean);
             let visible = 0;
             for (const entry of entries) {
-                entry.hidden = !words.every(w => entry.dataset.search.toLocaleLowerCase("ru").includes(w));
+                const hidden = !words.every(w => entry.dataset.search.toLocaleLowerCase("ru").includes(w));
+                if(entry.hidden && !hidden){entry.classList.remove("search-result-in");void entry.offsetWidth;entry.classList.add("search-result-in");}
+                entry.hidden = hidden;
                 if (!entry.hidden) visible++;
             }
             status.textContent = "Найдено: " + visible + " / " + entries.length;
@@ -27,6 +56,38 @@ document.addEventListener("DOMContentLoaded", () => {
         frame.loading = "lazy";
         frame.className = "pdf-frame";
         box.append(frame);
+    }
+    // Read-only, bounded Canvas previews; no execution of document markup.
+    function canvas(box,shapes){
+        if(!shapes.length)throw Error("Пустая схема");
+        const bounds=shapes.reduce((b,s)=>[Math.min(b[0],s.x),Math.min(b[1],s.y),Math.max(b[2],s.x+Math.max(1,s.w)),Math.max(b[3],s.y+Math.max(1,s.h))],[Infinity,Infinity,-Infinity,-Infinity]);
+        if(bounds.some(x=>!Number.isFinite(x)))throw Error("Invalid coordinates");
+        const scale=Math.min(1,1100/Math.max(1,bounds[2]-bounds[0]+40),1400/Math.max(1,bounds[3]-bounds[1]+40));
+        const c=document.createElement("canvas");c.width=Math.max(100,Math.ceil((bounds[2]-bounds[0]+40)*scale));c.height=Math.max(80,Math.ceil((bounds[3]-bounds[1]+40)*scale));
+        c.setAttribute("aria-label","Упрощённое изображение схемы");c.setAttribute("role","img");
+        const ctx=c.getContext("2d");ctx.scale(scale,scale);ctx.translate(20-bounds[0],20-bounds[1]);
+        const ink=getComputedStyle(root).getPropertyValue("--ink").trim()||"#303d3f";
+        for(const s of shapes){
+            ctx.save();ctx.strokeStyle=ink;ctx.fillStyle=ink;ctx.lineWidth=1.6;ctx.beginPath();
+            if(s.type==="ellipse")ctx.ellipse(s.x+s.w/2,s.y+s.h/2,Math.max(1,s.w/2),Math.max(1,s.h/2),0,0,Math.PI*2);
+            else if(s.type==="diamond"){ctx.moveTo(s.x+s.w/2,s.y);ctx.lineTo(s.x+s.w,s.y+s.h/2);ctx.lineTo(s.x+s.w/2,s.y+s.h);ctx.lineTo(s.x,s.y+s.h/2);ctx.closePath();}
+            else if(s.points&&s.points.length){s.points.forEach((p,i)=>i?ctx.lineTo(s.x+p[0],s.y+p[1]):ctx.moveTo(s.x+p[0],s.y+p[1]));}
+            else if(s.type!=="text")ctx.rect(s.x,s.y,Math.max(1,s.w),Math.max(1,s.h));
+            ctx.stroke();
+            if(s.text){ctx.font=Math.max(10,Math.min(40,s.font||16))+"px PT Sans, sans-serif";ctx.textBaseline="top";s.text.slice(0,500).split("\n").slice(0,30).forEach((t,i)=>ctx.fillText(t,s.x+(s.type==="text"?0:5),s.y+5+i*(s.font||16)*1.25));}
+            ctx.restore();
+        }
+        box.replaceChildren(c);
+    }
+    const num=x=>Number.isFinite(Number(x))?Math.max(-1e6,Math.min(1e6,Number(x))):0;
+    for(const box of document.querySelectorAll("[data-excalidraw],[data-drawio]")){
+        const url=box.dataset.excalidraw||box.dataset.drawio;
+        fetch(url).then(r=>{if(!r.ok)throw Error("HTTP");return box.dataset.excalidraw?r.json():r.text()}).then(data=>{
+            let shapes;
+            if(box.dataset.excalidraw)shapes=(data.elements||[]).filter(e=>!e.isDeleted&&["rectangle","ellipse","diamond","text","line","arrow","freedraw"].includes(e.type)).slice(0,500).map(e=>({type:e.type,x:num(e.x),y:num(e.y),w:Math.abs(num(e.width)),h:Math.abs(num(e.height)),text:typeof e.text==="string"?e.text:"",font:num(e.fontSize),points:Array.isArray(e.points)?e.points.slice(0,500).filter(p=>Array.isArray(p)&&p.length>=2).map(p=>[num(p[0]),num(p[1])]):null}));
+            else {const doc=new DOMParser().parseFromString(data,"application/xml");shapes=Array.from(doc.querySelectorAll('mxCell[vertex="1"]')).slice(0,500).map(e=>{const g=e.querySelector("mxGeometry");return {type:"rectangle",x:num(g?.getAttribute("x")),y:num(g?.getAttribute("y")),w:Math.abs(num(g?.getAttribute("width"))),h:Math.abs(num(g?.getAttribute("height"))),text:(e.getAttribute("value")||"").replace(/<[^>]*>/g,""),font:14}})}
+            const render=()=>canvas(box,shapes);render();new MutationObserver(render).observe(root,{attributes:true,attributeFilter:["data-theme"]});
+        }).catch(()=>box.textContent="Встроенный просмотр недоступен. Скачайте оригинал.");
     }
     const diagram = document.querySelector("[data-theme-diagram]");
     if (diagram) {
