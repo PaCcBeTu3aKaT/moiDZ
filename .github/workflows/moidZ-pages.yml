@@ -51,6 +51,14 @@ jobs:
           test -f "$RUNNER_TEMP/moidZ-site/readme/index.html"
           test -f "$RUNNER_TEMP/moidZ-site/assets/client.js"
           test -f "$RUNNER_TEMP/moidZ-site/assets/fonts/PTSans-Regular.ttf"
+      - name: Validate links and public file layout
+        run: python3 site/checks/check-output.py "$RUNNER_TEMP/moidZ-site"
+      - name: Retain a downloadable copy
+        uses: actions/upload-artifact@v4
+        with:
+          name: moidz-site
+          path: ${{ runner.temp }}/moidZ-site
+          include-hidden-files: true
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
