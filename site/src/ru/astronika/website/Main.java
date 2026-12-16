@@ -105,7 +105,7 @@ public final class Main {
         content.add(group(group(small("УЧЕБНЫЙ АРХИВ"),emphasis("Формуляр")),group(small("ФМ. 00.00.001"),span(title),small("РЕД. 02 / 2026"))).cssClass("stamp"));
         site.addPage(route,new Page(title+" — Формуляр","ru",group(
             link("К содержанию","#main").cssClass("skip"),
-            banner(linkGroup(pageUrl(base),image(base+"assets/logo.svg","").cssClass("brand-logo"),inlineGroup(emphasis("moiDZ"),small("ЛИЧНЫЙ УЧЕБНЫЙ АРХИВ"))).cssClass("brand"),group(theme("Бумага","paper","paper"),theme("Графит","dark","graphite"),theme("Синька","blue","blueprint"),span("").cssClass("theme-indicator").attr("aria-hidden","true")).cssClass("themes").attr("role","group").attr("aria-label","Тема оформления")),
+            banner(linkGroup(pageUrl(base),image(base+"assets/logo.svg","").cssClass("brand-logo"),inlineGroup(emphasis("Формуляр"),small("ЛИЧНЫЙ УЧЕБНЫЙ АРХИВ"))).cssClass("brand"),group(theme("Бумага","paper","paper"),theme("Графит","dark","graphite"),theme("Синька","blue","blueprint"),span("").cssClass("theme-indicator").attr("aria-hidden","true")).cssClass("themes").attr("role","group").attr("aria-label","Тема оформления")),
             navigation(nav.toArray(Element[]::new)).attr("aria-label","Навигация"),
             Element.main(content.toArray(Element[]::new)).id("main").cssClass("sheet"),
             pageFooter(small("ФОРМУЛЯР / 2026"),group(link("История",pageUrl(base+"history")),link("Настройки",pageUrl(base+"settings")),link("GitHub ↗",GH)).cssClass("footer-links"))).cssClass("wrap")));
@@ -150,7 +150,7 @@ public final class Main {
             }
         }
         var body=new ArrayList<Element>();body.add(small(s.name));body.add(heading(batch.name));
-        if(complete){String asset="bundles/"+hash(batch.route)+".zip";site.asset(asset,zipBuffer.toByteArray());body.add(link("Скачать комплект ZIP",base+"assets/"+asset).attr("data-download","moiDZ-"+hash(batch.route)+".zip").cssClass("archive-link"));}
+        if(complete){String asset="bundles/"+hash(batch.route)+".zip";site.asset(asset,zipBuffer.toByteArray());body.add(link("Скачать комплект ZIP",base+"assets/"+asset).attr("data-download","formulyar-"+hash(batch.route)+".zip").cssClass("archive-link"));}
         body.add(list(items.toArray(Element[]::new)).cssClass("work-list sortable-files"));
         page(batch.route,batch.name,"subjects",body.toArray(Element[]::new));
     }

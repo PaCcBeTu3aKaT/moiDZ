@@ -79,7 +79,7 @@ final class ArchiveFeatures {
         }
         rows.sort(Comparator.comparing(Recent::time).reversed().thenComparing(x->x.work.name()));
         if(rows.isEmpty())return paragraph("История Git недоступна.");
-        return group(rows.stream().limit(6).map(x->group(link(x.work.name(),pageUrl(x.work.route())),small(x.subject.name()+" / "+x.batch.name()+" / "+x.time.substring(0,10))).cssClass("history-entry")).toArray(Element[]::new));
+        return group(rows.stream().limit(6).map(x->group(link(x.work.name(),pageUrl(x.work.route())),compactText(x.subject.name()+" / "+x.batch.name()+" / "+x.time.substring(0,10))).cssClass("history-entry")).toArray(Element[]::new));
     }
     static Element history(Path root,List<Main.Subject> subjects){
         var args=new ArrayList<>(List.of("log","-30","--format=%H%x09%aI%x09%s","--"));
@@ -90,7 +90,7 @@ final class ArchiveFeatures {
         String raw=git(root,args.toArray(String[]::new));var rows=new ArrayList<Element>();
         for(String line:raw.split("\\R")){
             String[] p=line.split("\\t",3);if(p.length!=3||!p[0].matches("[0-9a-f]{40}")||p[1].length()<10)continue;
-            rows.add(group(small(p[1].substring(0,10)+" / "+p[0].substring(0,7)),link(p[2],Main.GH+"/commit/"+p[0])).cssClass("history-entry"));
+            rows.add(group(compactText(p[1].substring(0,10)+" / "+p[0].substring(0,7)),link(p[2],Main.GH+"/commit/"+p[0])).cssClass("history-entry"));
         }
         return group(paragraph("Последние коммиты, затрагивающие учебные разделы. Служебные изменения сайта не включаются."),rows.isEmpty()?paragraph("История недоступна."):group(rows.toArray(Element[]::new)));
     }
@@ -119,7 +119,7 @@ final class ArchiveFeatures {
     }
     static Element preview(Path path,String ext)throws Exception{
         try(var zip=new ZipFile(path.toFile())){
-            var rows=new ArrayList<Element>();rows.add(small("УПРОЩЁННЫЙ ПРЕДПРОСМОТР"));
+            var rows=new ArrayList<Element>();rows.add(compactText("УПРОЩЁННЫЙ ПРЕДПРОСМОТР"));
             if(ext.equals("zip")){
                 zip.stream().limit(250).forEach(e->rows.add(paragraph(e.getName()+" · "+e.getSize()+" Б")));
                 if(zip.size()>250)rows.add(paragraph("Показаны первые 250 записей."));
