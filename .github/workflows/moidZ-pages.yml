@@ -1,0 +1,66 @@
+name: Publish moiDZ site
+on:
+  workflow_run:
+    workflows: ['Java обновляет README']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: moidz-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Checkout Linotype 0.4.1 Alpha
+        uses: actions/checkout@v4
+        with:
+          repository: PaCcBeTu3aKaT/Linotype
+          ref: d34466d1bbf559846669d53ba2b602b93f2395f1
+          path: .linotype-engine
+          persist-credentials: false
+      - name: Checkout Astronika design system
+        uses: actions/checkout@v4
+        with:
+          repository: PaCcBeTu3aKaT/Astronika
+          ref: 2a15dee48a0f89f75a9e9ba99adf058cbd45b01b
+          path: .astronika-theme
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: oracle
+          java-version: '27'
+      - name: Generate via Linotype
+        env:
+          LINOTYPE_DIR: .linotype-engine
+          ASTRONIKA_DIR: .astronika-theme
+        run: bash site/build.sh "$GITHUB_WORKSPACE" "$RUNNER_TEMP/moidZ-site"
+      - name: Check generated archive
+        run: |
+          test -f "$RUNNER_TEMP/moidZ-site/index.html"
+          test -f "$RUNNER_TEMP/moidZ-site/subjects/python/index.html"
+          test -f "$RUNNER_TEMP/moidZ-site/readme/index.html"
+          test -f "$RUNNER_TEMP/moidZ-site/assets/client.js"
+          test -f "$RUNNER_TEMP/moidZ-site/assets/fonts/PTSans-Regular.ttf"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/moidZ-site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
