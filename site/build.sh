@@ -9,5 +9,5 @@ THEME="${ASTRONIKA_DIR:?Set ASTRONIKA_DIR to Astronika checkout}/website/src/mai
 CLASSES="$(mktemp -d)"
 trap 'rm -rf -- "$CLASSES"' EXIT
 mapfile -d '' SOURCES < <(find "$ENGINE/linotype/src/main/java" "$SITE/src" -name '*.java' -print0)
-"${JAVA_HOME:+$JAVA_HOME/bin/}javac" --release 27 -encoding UTF-8 -d "$CLASSES" "${SOURCES[@]}" "$THEME/java/ru/astronika/website/BlueprintTheme.java"
+"${JAVA_HOME:+$JAVA_HOME/bin/}javac" --release 27 -encoding UTF-8 -d "$CLASSES" "${SOURCES[@]}" "$THEME/java/ru/astronika/website/BlueprintTheme.java" "$THEME/java/ru/astronika/website/TechnologyMap.java"
 "${JAVA_HOME:+$JAVA_HOME/bin/}java" -cp "$CLASSES" ru.astronika.website.Main "$ROOT" "$SITE" "$THEME/resources/assets" "$OUTPUT"
